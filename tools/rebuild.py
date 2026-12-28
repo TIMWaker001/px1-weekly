@@ -1,12 +1,29 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""在 gh-pages 工作目录里清理超过 KEEP 天的周报目录，并重建 index.html。"""
+"""在 gh-pages 工作目录里清理超过 KEEP 天的周报目录，并重建 index.html。
+
+有效期从目录里的 .published 标记（发布日）算起；没有标记时退回目录名日期。
+"""
 import datetime
 import os
 import shutil
 
 KEEP = 3
 ROOT = "r"
+
+
+def published_date(path, name, today):
+    marker = os.path.join(path, ".published")
+    if os.path.exists(marker):
+        try:
+            with open(marker, encoding="utf-8") as f:
+                return datetime.datetime.strptime(f.read().strip(), "%Y-%m-%d").date()
+        except Exception:
+            return today
+    try:
+        return datetime.datetime.strptime(name, "%Y%m%d").date()
+    except ValueError:
+        return None
 
 
 def main():
@@ -17,11 +34,8 @@ def main():
             p = os.path.join(ROOT, name)
             if not os.path.isdir(p):
                 continue
-            try:
-                d = datetime.datetime.strptime(name, "%Y%m%d").date()
-            except ValueError:
-                continue
-            if (today - d).days >= KEEP:
+            d = published_date(p, name, today)
+            if d and (today - d).days >= KEEP:
                 shutil.rmtree(p)
                 removed.append(name)
 
